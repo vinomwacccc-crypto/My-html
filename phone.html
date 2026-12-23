@@ -150,7 +150,7 @@ select,textarea{background:#e3e3e8;border:0;border-radius:10px;color:#000;paddin
 @keyframes camfo{0%{transform:scale(1.5);opacity:0}30%{opacity:1}100%{transform:scale(1);opacity:0}}
 html.ovl,html.ovl body{background:transparent!important}
 /* inside the app: ignore system insets (the cutout pushed the phone out of its window) */
-html.ovl{padding:0!important}
+html.ovl{padding:0!important;color-scheme:normal!important}
 html.ovl body{height:100%!important;padding:0!important;margin:0!important;align-items:center;justify-content:center}
 html.ovl body{overflow:hidden}
 html.ovl #ph{box-shadow:0 0 0 1px #5b4f7a,0 10px 30px rgba(0,0,0,.55)}
@@ -844,7 +844,8 @@ const PHONE=window.PHONE={
   }
 };
 addEventListener('message',e=>{const d=e.data||{};if(d.action=='wa')PHONE.receive(d.from,d.text,d.img);else if(d.action=='typing')PHONE.typing(d.from,d.on);else if(d.action=='read')PHONE.read(d.from);else if(d.action=='market')PHONE.market(d.items||[]);else if(d.action=='igposts')PHONE.igPosts(d.items||[]);else if(d.action=='igstory')PHONE.igStory(d.u,d.text,d.img,d.bg);else if(d.action=='igact')PHONE.igAct(d.u,d.text);else if(d.action=='igstats')PHONE.igStats(d);else if(d.action=='igauth')PHONE.auth(d)});
-function fit(){document.documentElement.style.setProperty('--s',Math.min(innerWidth/345,innerHeight/705,1.4))}
+function fit(){if(!innerWidth||!innerHeight)return setTimeout(fit,100);const o=location.hash=='#ovl'||window.Android;document.documentElement.style.setProperty('--s',Math.min(innerWidth/(o?332:345),innerHeight/(o?692:705),o?9:1.4))}
+addEventListener('load',fit);setTimeout(fit,300);setTimeout(fit,1500);
 addEventListener('resize',fit);fit();bar();setInterval(bar,5000);
 </script><script>
 if(location.hash=='#ovl'||window.Android)document.documentElement.classList.add('ovl');

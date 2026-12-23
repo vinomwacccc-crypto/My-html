@@ -860,8 +860,11 @@ if(window.Android&&Android.send){(()=>{
 const enc=v=>encodeURIComponent(v).replace(/[!'()*~]/g,c=>'%'+c.charCodeAt(0).toString(16)).replace(/%/g,'!'),
 dec=v=>{try{return decodeURIComponent(v.replace(/!/g,'%'))}catch(e){return ''}};
 let Q=[],busy=0,tm,me='';const PR={};let tries=0;
-let at=0;function pump(){if(busy||!Q.length)return;busy=1;const w=Math.max(0,at+700-Date.now());setTimeout(()=>{at=Date.now();Android.send(Q[0]);tm=setTimeout(()=>{if(++tries==2)toast('No server reply - reopen /phone');busy=0;pump()},6000)},w)}
-function req(t){if(t.length>700)return toast('Message too long'),0;const a=t.match(/.{1,100}/g);a.forEach((p,i)=>Q.push((i<a.length-1?'+':'.')+p));pump();return 1}
+let at=0,M=[],job_=null;const old=localStorage.outbox;const W=t=>'saiIct'.includes(t[0]);
+function store(){try{localStorage.outbox=JSON.stringify(M.filter(m=>W(m.t)).map(m=>m.t))}catch(e){}}
+function pump(){if(busy||!M.length)return;busy=1;setTimeout(()=>{if(!job_)job_=M.find(m=>m.t=='h')||M.find(m=>W(m.t)||m.t[0]=='w')||M[0];at=Date.now();Android.send(job_.a[job_.i]);tm=setTimeout(()=>{if(++tries==2)toast('No server reply - reopen /phone');busy=0;pump()},6000)},Math.max(0,at+600-Date.now()))}
+function req(t){if(t.length>700)return toast('Message too long'),0;const a=t.match(/.{1,100}/g).map((p,i,all)=>(i<all.length-1?'+':'.')+p);M.push({t,a,i:0});store();pump();return 1}
+function ack(){const m=job_;if(!m)return;if(++m.i>=m.a.length){M.splice(M.indexOf(m),1);job_=null;store();if(m.t[0]=='i'||m.t[0]=='t')toast('Published')}}
 const nameOf=n=>(CT.find(c=>c[1]==n)||[n])[0],numOf=c=>c.num||(CT.find(k=>k[0]==c.n)||[0,c.n])[1];
 function chat(n){let c=WA.chats.find(x=>numOf(x)==n);if(!c){c={n:nameOf(n),num:n,m:[],h:n%360};WA.chats.push(c)}c.num=n;return c}
 const hm=u=>new Date(u*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),
@@ -869,7 +872,7 @@ day=u=>new Date(u*1000).toDateString()==new Date().toDateString()?'Today':new Da
 function seen(){const c=WA.chats[WA.open];if(cur=='whatsapp'&&c&&c.m.some(x=>x[0]=='i'&&!x.read)){c.m.forEach(x=>x.read=1);req('d~'+numOf(c))}}
 function draw(){if(cur=='whatsapp'&&!WA.sub)R.whatsapp();seen()}
 window.srv=data=>{let change=0;data.split('*').forEach(r=>{const f=r.split('~');
-if(f[0]=='k'){if(!busy)return;clearTimeout(tm);const done=Q.shift();tries=0;busy=0;if(f[1])req('g~'+f[1]);pump()}
+if(f[0]=='k'){if(!busy)return;clearTimeout(tm);ack();tries=0;busy=0;if(f[1])req('g~'+f[1]);pump()}
 else if(f[0]=='n'){me=f[1];CFG.number=me}
 else if(f[0]=='c'){const nm=dec(f[2]);if(!CT.some(c=>c[1]==f[1]))CT.push([nm,f[1],0])}
 else if(f[0]=='m'){const[,id,s,to,st,u,body]=f,mine=s==me,c=chat(mine?to:s),open=WA.chats[WA.open];
@@ -878,19 +881,20 @@ else if(f[0]=='m'){const[,id,s,to,st,u,body]=f,mine=s==me,c=chat(mine?to:s),open
  if(x){x.wait=0;x[3]=+st}else{x=[mine?'o':'i',dec(body),hm(u),+st,0,day(u),0];x.read=st==3;c.m.push(x);WA.chats.splice(WA.chats.indexOf(c),1);WA.chats.unshift(c);if(open)WA.open=WA.chats.indexOf(open)}
  x.id=id;change=1}
 else if(f[0]=='p'){PR[f[1]]=+f[2];change=1}
+else if(f[0]=='B'){S.cash=+f[1];if(cur=='wallet'&&document.activeElement.tagName!='INPUT')R.wallet()}
 else if(f[0]=='A'){window.shAcc&&shAcc(dec(f[1]||''),dec(f[2]||''))}
 else if(f[0]=='N'){window.shMore&&shMore(f[1],f[2])}
 else if(f[0]=='S'){window.shRec&&shRec(f,dec,nameOf)}
 else if(f[0]=='r'){chat(f[1]).m.forEach(x=>{if(x[0]=='o'&&!x.wait)x[3]=+f[2]});change=1}
-else if(f[0]=='t'){const[,id,n,u,body]=f;if(!WA.sts.some(s=>s.id==id))WA.sts.push({id,n:n==me?'Me':nameOf(n),text:dec(body),img:0,bg:WA.nb,ts:u*1000,seen:n==me?1:0});change=1}
+else if(f[0]=='t'){const[,id,n,u]=f,url=f.length>5?dec(f[4]):'',text=dec(f[f.length>5?5:4]||''),img=/^https:\/\/i\.ibb\.co\/[\w.\/-]+$/.test(url)?url:0;if(!WA.sts.some(s=>s.id==id||!s.id&&n==me&&s.text==text)){WA.sts.push({id,n:n==me?'Me':nameOf(n),text,img,bg:WA.nb,ts:u*1000,seen:n==me?1:0});change=1}}
 });if(change)draw()};
 flush=()=>{};
 wpush=(c,v,img,vo)=>{if(img||vo||!v)return toast('Text only for now');const n=numOf(c);if(!/^0[67]\d{8}$/.test(n))return toast('Number: 06xxxxxxxx or 07xxxxxxxx');
  if(!req('s~'+n+'~'+enc(v)))return;const x=['o',v,wnow(),0,0,'Today',0];x.wait=1;c.num=n;c.m.push(x)};
 const save=wsc;wsc=()=>{const n=$('#wcn').value.trim(),p=$('#wcp').value.trim();if(!/^\d+$/.test(p))return toast('Number only');save();if(n)req('c~'+p+'~'+enc(n.slice(0,20)))};
-const post=wpst;wpst=()=>{const t=$('#wst').value.trim();if(!t)return toast('Text only for now');if(req('t~'+enc(t))){WA.sp=0;post()}};
-let asked;const view=wth;wth=()=>{view();const n=numOf(WA.chats[WA.open]),e=$('#bd small');if(e)e.textContent=n in PR?(PR[n]?'online':'offline'):'';if(asked!=WA.chats[WA.open]){asked=WA.chats[WA.open];if(/^0\d{9}$/.test(n))req('o~'+n)}seen()};
-req('h');req('g~0');req('y');window.waReq=req;window.waEnc=enc;window.waIdle=()=>!Q.length;req('u');
+const post=wpst;wpst=()=>{const t=$('#wst').value.trim(),img=WA.sp;if(!t&&!img)return toast('Write something or pick a photo');post();window.job&&job(img||'','t~','~'+enc(t))};
+const view=wth;wth=()=>{view();const n=numOf(WA.chats[WA.open]),e=$('#bd small');if(e)e.textContent=n in PR?(PR[n]?'online':'offline'):'';if(asked!=WA.chats[WA.open]){asked=WA.chats[WA.open];if(/^0\d{9}$/.test(n))req('o~'+n)}seen()};
+req('h');req('g~0');req('y');window.waReq=req;window.waEnc=enc;window.waIdle=()=>!M.length;try{JSON.parse(old||'[]').forEach(req)}catch(e){};req('u');
 })()}
 </script>
 <script>
@@ -916,19 +920,25 @@ const clean=t=>t.replace(/[<>"'`&\\]/g,''),okUrl=u=>/^https:\/\/i\.ibb\.co\/[\w.
 async function upload(img){if(!img||!String(img).startsWith('data:image'))return '';
  try{const f=new FormData();f.append('image',img.split(',')[1]);const j=await(await fetch('https://api.imgbb.com/1/upload?key='+KEY,{method:'POST',body:f})).json();if(j.success&&okUrl(j.data.url))return j.data.url}catch(e){}
  toast('Upload failed');return ''}
+const jobs=()=>{try{return JSON.parse(localStorage.jobs||'[]')}catch(e){return []}},keep=a=>{try{localStorage.jobs=JSON.stringify(a)}catch(e){}};
+async function run(j){const u=await upload(j.img);if(!u&&!j.text)return;keep(jobs().filter(x=>x.id!=j.id));waReq(j.pre+(u?waEnc(u):'')+j.post)}
+window.job=(img,pre,post)=>{if(!img)return waReq(pre+post);const j={id:Date.now(),img,pre,post};keep([...jobs().slice(-4),j]);toast('Uploading...');run(j)};
+jobs().forEach(run);
 const share=igshare;window.igshare=()=>{const story=IG.cr=='story',post=IG.cr!='reel'&&!story,img=IG.sp,cap=(($('#igcp')||{}).value||'').trim().slice(0,40);share();
  const me=waEnc(String(IG.me.u||'').slice(0,16));
- if(post&&img)upload(img).then(u=>u&&waReq('i~P~'+waEnc(u)+'~'+waEnc(cap)+'~'+me));
- else if(story&&(img||cap))upload(img).then(u=>(u||cap)&&waReq('i~T~'+waEnc(u)+'~'+waEnc(cap)+'~'+me))};
+ if(post&&img)job(img,'i~P~','~'+waEnc(cap)+'~'+me);
+ else if(story&&(img||cap))job(img||'','i~T~','~'+waEnc(cap)+'~'+me)};
 const publish=mpost;window.mpost=()=>{const before=MK.length;publish();if(MK.length==before)return;const x=MK[0];
- upload(x.img).then(u=>waReq('i~L~'+x.p+'~'+waEnc(x.t.slice(0,30))+'~'+waEnc(u)))};
+ job(x.img||'','i~L~'+Math.round(x.p)+'~'+waEnc(x.t.slice(0,30))+'~','')};
+window.pay=()=>{const n=$('#pn').value.trim(),a=Math.floor(+$('#pa').value);if(!/^0[67]\d{8}$/.test(n)||!(a>0))return toast('Enter number and amount');waReq('w~'+Date.now()%1000000000+'~'+n+'~'+a);$('#pa').value=''};
+let bal=0;setInterval(()=>{if(cur=='wallet'&&Date.now()-bal>10000){bal=Date.now();waReq('q')}},500);
 const pages={P:0,L:0,T:0},at={};
 const load=k=>{pages[k]=1;at[k]=Date.now();waReq('j~'+k+'~0')};
-window.shMore=(k,id)=>{if(pages[k]++<20)waReq('j~'+k+'~'+id)}; // up to 100 of each
+window.shMore=(k,id)=>{if(pages[k]++<10)waReq('j~'+k+'~'+id)}; // up to 100 of each
 setInterval(()=>{const need=cur=='market'?['L']:cur=='instagram'?['P','T']:[];need.forEach(k=>{if(Date.now()-(at[k]||0)>30000)load(k)})},500);
 let saved='';
 window.shAcc=(u,name)=>{u=clean(u);if(!u)return;saved=u;Object.assign(IG.me,{u,name:clean(name)});IG.auth=1;if(cur=='instagram')R.instagram()};
-setInterval(()=>{if(IG.auth&&IG.me.u&&IG.me.u!=saved){saved=IG.me.u;waReq('a~'+waEnc(saved.slice(0,16))+'~'+waEnc(String(IG.me.name||'').slice(0,20)));at.P=at.T=0}},1500);
+setInterval(()=>{if(IG.auth&&IG.me.u&&IG.me.u!=saved){saved=IG.me.u;waReq('a~'+waEnc(saved.slice(0,16))+'~'+waEnc(String(IG.me.name||'').slice(0,20)));at.P=at.T=0}},500);
 const draw=R.instagram;R.instagram=()=>{ // photo posts also show in Reels
  IG.reels=IG.reels.filter(r=>!r.pic).concat(IG.posts.filter(p=>p.img).map(p=>({id:p.id,u:p.u,vid:'',pic:p.img,cap:p.cap,likes:p.likes,liked:p.liked,saved:0,cm:p.cm||[],pimg:0,vf:0})));
  draw();document.querySelectorAll('.rl').forEach(e=>{const r=IG.reels.find(x=>x.id==e.dataset.rl),v=e.querySelector('video');if(r&&r.pic&&v){v.removeAttribute('src');v.poster=r.pic}})};

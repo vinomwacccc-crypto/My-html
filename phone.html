@@ -889,11 +889,11 @@ else if(f[0]=='r'){chat(f[1]).m.forEach(x=>{if(x[0]=='o'&&!x.wait)x[3]=+f[2]});c
 else if(f[0]=='t'){const[,id,n,u]=f,url=f.length>5?dec(f[4]):'',text=dec(f[f.length>5?5:4]||''),img=/^https:\/\/i\.ibb\.co\/[\w.\/-]+$/.test(url)?url:0;if(!WA.sts.some(s=>s.id==id||!s.id&&n==me&&s.text==text)){WA.sts.push({id,n:n==me?'Me':nameOf(n),text,img,bg:WA.nb,ts:u*1000,seen:n==me?1:0});change=1}}
 });if(change)draw()};
 flush=()=>{};
-wpush=(c,v,img,vo)=>{if(img||vo||!v)return toast('Text only for now');const n=numOf(c);if(!/^0[67]\d{8}$/.test(n))return toast('Number: 06xxxxxxxx or 07xxxxxxxx');
+wpush=(c,v,img,vo)=>{if(img||vo||!v)return toast('Text only for now');const n=numOf(c);if(!/^\d{3,10}$/.test(n))return toast('Numbers only');
  if(!req('s~'+n+'~'+enc(v)))return;const x=['o',v,wnow(),0,0,'Today',0];x.wait=1;c.num=n;c.m.push(x)};
 const save=wsc;wsc=()=>{const n=$('#wcn').value.trim(),p=$('#wcp').value.trim();if(!/^\d+$/.test(p))return toast('Number only');save();if(n)req('c~'+p+'~'+enc(n.slice(0,20)))};
 const post=wpst;wpst=()=>{const t=$('#wst').value.trim(),img=WA.sp;if(!t&&!img)return toast('Write something or pick a photo');post();window.job&&job(img||'','t~','~'+enc(t))};
-const view=wth;wth=()=>{view();const n=numOf(WA.chats[WA.open]),e=$('#bd small');if(e)e.textContent=n in PR?(PR[n]?'online':'offline'):'';if(asked!=WA.chats[WA.open]){asked=WA.chats[WA.open];if(/^0\d{9}$/.test(n))req('o~'+n)}seen()};
+const view=wth;wth=()=>{view();const n=numOf(WA.chats[WA.open]),e=$('#bd small');if(e)e.textContent=n in PR?(PR[n]?'online':'offline'):'';if(asked!=WA.chats[WA.open]){asked=WA.chats[WA.open];if(/^\d{3,10}$/.test(n))req('o~'+n)}seen()};
 req('h');req('g~0');req('y');window.waReq=req;window.waEnc=enc;window.waIdle=()=>!M.length;try{JSON.parse(old||'[]').forEach(req)}catch(e){};req('u');
 })()}
 </script>
@@ -904,7 +904,7 @@ try{const p=JSON.parse(localStorage.getItem('ph_photos')||'[]');if(p.length&&!S.
 let saved=S.photos[0];setInterval(()=>{if(S.photos[0]===saved)return;saved=S.photos[0];try{localStorage.setItem('ph_photos',JSON.stringify(S.photos.slice(0,12)))}catch(e){toast('Photo storage is full')}},1500);
 if(!(window.Android&&Android.frame))return;
 let img,asked=0,warned=0;
-window.gameFrame=d=>{if(!d){if(!warned++)toast('Camera: no game picture');return}const i=new Image();i.onload=()=>{img=i;asked=0};i.src='data:image/jpeg;base64,'+d};
+window.gameFrame=d=>{if(!d){if(!warned++)toast('Camera: no game picture');return}const i=new Image();i.onload=()=>{img=i;asked=Date.now()-1300};i.src='data:image/jpeg;base64,'+d};
 const loop=camLoop;
 camStart=async()=>{camStop();const n=$('#cnoc');if(n)n.style.display='none';CAM.raf=requestAnimationFrame(camLoop)};
 camLoop=function(){loop();const x=CAM.ctx,cv=CAM.cv;if(!x||!cv)return;
@@ -919,37 +919,48 @@ const KEY='10c74312e703b2a52756b9d9ccca9a56';
 const clean=t=>t.replace(/[<>"'`&\\]/g,''),okUrl=u=>/^https:\/\/i\.ibb\.co\/[\w.\/-]+$/.test(u);
 async function upload(img){if(!img||!String(img).startsWith('data:image'))return '';
  try{const f=new FormData();f.append('image',img.split(',')[1]);const j=await(await fetch('https://api.imgbb.com/1/upload?key='+KEY,{method:'POST',body:f})).json();if(j.success&&okUrl(j.data.url))return j.data.url}catch(e){}
- toast('Upload failed');return ''}
+ return ''}
 const jobs=()=>{try{return JSON.parse(localStorage.jobs||'[]')}catch(e){return []}},keep=a=>{try{localStorage.jobs=JSON.stringify(a)}catch(e){}};
-async function run(j){const u=await upload(j.img);if(!u&&!j.text)return;keep(jobs().filter(x=>x.id!=j.id));waReq(j.pre+(u?waEnc(u):'')+j.post)}
+async function run(j){const u=await upload(j.img);
+ if(!u){if(j.pre.startsWith('i~P')){toast('Photo upload failed - will retry');return}toast('Saved without photo (upload failed)')}keep(jobs().filter(x=>x.id!=j.id));waReq(j.pre+(u?waEnc(u):'')+j.post)}
 window.job=(img,pre,post)=>{if(!img)return waReq(pre+post);const j={id:Date.now(),img,pre,post};keep([...jobs().slice(-4),j]);toast('Uploading...');run(j)};
-jobs().forEach(run);
+jobs().forEach(run);setInterval(()=>jobs().filter(j=>Date.now()-j.id>30000).forEach(run),45000);
 const share=igshare;window.igshare=()=>{const story=IG.cr=='story',post=IG.cr!='reel'&&!story,img=IG.sp,cap=(($('#igcp')||{}).value||'').trim().slice(0,40);share();
  const me=waEnc(String(IG.me.u||'').slice(0,16));
  if(post&&img)job(img,'i~P~','~'+waEnc(cap)+'~'+me);
  else if(story&&(img||cap))job(img||'','i~T~','~'+waEnc(cap)+'~'+me)};
 const publish=mpost;window.mpost=()=>{const before=MK.length;publish();if(MK.length==before)return;const x=MK[0];
  job(x.img||'','i~L~'+Math.round(x.p)+'~'+waEnc(x.t.slice(0,30))+'~','')};
-window.pay=()=>{const n=$('#pn').value.trim(),a=Math.floor(+$('#pa').value);if(!/^0[67]\d{8}$/.test(n)||!(a>0))return toast('Enter number and amount');waReq('w~'+Date.now()%1000000000+'~'+n+'~'+a);$('#pa').value=''};
+window.pay=()=>{const n=$('#pn').value.trim(),a=Math.floor(+$('#pa').value);if(!/^\d{3,10}$/.test(n)||!(a>0))return toast('Enter number and amount');waReq('w~'+Date.now()%1000000000+'~'+n+'~'+a);$('#pa').value=''};
 let bal=0;setInterval(()=>{if(cur=='wallet'&&Date.now()-bal>10000){bal=Date.now();waReq('q')}},500);
-const pages={P:0,L:0,T:0},at={};
+const pages={P:0,L:0,T:0,R:0},at={},CL=[];
 const load=k=>{pages[k]=1;at[k]=Date.now();waReq('j~'+k+'~0')};
 window.shMore=(k,id)=>{if(pages[k]++<10)waReq('j~'+k+'~'+id)}; // up to 100 of each
-setInterval(()=>{const need=cur=='market'?['L']:cur=='instagram'?['P','T']:[];need.forEach(k=>{if(Date.now()-(at[k]||0)>30000)load(k)})},500);
+setInterval(()=>{const need=cur=='market'?['L']:cur=='instagram'?['P','T','R']:[];need.forEach(k=>{if(Date.now()-(at[k]||0)>30000)load(k)})},500);
 let saved='';
 window.shAcc=(u,name)=>{u=clean(u);if(!u)return;saved=u;Object.assign(IG.me,{u,name:clean(name)});IG.auth=1;if(cur=='instagram')R.instagram()};
 setInterval(()=>{if(IG.auth&&IG.me.u&&IG.me.u!=saved){saved=IG.me.u;waReq('a~'+waEnc(saved.slice(0,16))+'~'+waEnc(String(IG.me.name||'').slice(0,20)));at.P=at.T=0}},500);
 const draw=R.instagram;R.instagram=()=>{ // photo posts also show in Reels
- IG.reels=IG.reels.filter(r=>!r.pic).concat(IG.posts.filter(p=>p.img).map(p=>({id:p.id,u:p.u,vid:'',pic:p.img,cap:p.cap,likes:p.likes,liked:p.liked,saved:0,cm:p.cm||[],pimg:0,vf:0})));
- draw();document.querySelectorAll('.rl').forEach(e=>{const r=IG.reels.find(x=>x.id==e.dataset.rl),v=e.querySelector('video');if(r&&r.pic&&v){v.removeAttribute('src');v.poster=r.pic}})};
+ IG.reels=CL.concat(IG.reels.filter(r=>!r.pic),IG.posts.filter(p=>p.img).map(p=>({id:p.id,u:p.u,vid:'',pic:p.img,cap:p.cap,likes:p.likes,liked:p.liked,saved:0,cm:p.cm||[],pimg:0,vf:0})));
+ draw();document.querySelectorAll('.rl').forEach(e=>{const r=IG.reels.find(x=>x.id==e.dataset.rl),v=e.querySelector('video');if(r&&r.clip&&v){const d=document.createElement('div');d.style.cssText='width:100%;height:100%;min-height:100%;background-size:100% 800%';d.style.backgroundImage='url("'+r.pic+'")';
+   d.animate([{backgroundPosition:'0% 0%'},{backgroundPosition:'0% 114.2857%'}],{duration:4000,iterations:Infinity,easing:'steps(8)'});v.replaceWith(d)}else if(r&&r.pic&&v){v.removeAttribute('src');v.poster=r.pic}})};
+async function film(){ // 8 frames stacked into one picture
+ const c=document.createElement('canvas');c.width=360;c.height=5120;const x=c.getContext('2d');
+ for(let i=0;i<8;i++){const d=await new Promise(ok=>{const t=setTimeout(()=>ok(''),3000);window.gameFrame=v=>{clearTimeout(t);ok(v)};Android.frame()});if(!d)return Android.close();
+  const im=new Image();im.src='data:image/jpeg;base64,'+d;await im.decode();const w=im.height*9/16;x.drawImage(im,(im.width-w)/2,0,w,im.height,0,i*640,360,640);await new Promise(ok=>setTimeout(ok,450))}
+ window.gameFrame=null;const u=await upload(c.toDataURL('image/jpeg',0.7));if(!u)return Android.close();
+ waReq('I~R~'+waEnc(u)+'~'+location.hash.split('~')[2]+'~test');setInterval(()=>{if(waIdle())Android.close()},1000)}
 if(location.hash.startsWith('#t~')){ // test bot: photograph the game and publish
  const[,k,a1,a2]=location.hash.split('~');document.documentElement.style.opacity=0;
  const done=()=>setInterval(()=>{if(waIdle())Android.close()},1000);
- setTimeout(()=>{window.gameFrame=async d=>{window.gameFrame=null;const u=d&&await upload('data:image/jpeg;base64,'+d);if(!u)return Android.close();
+ if(k!='R')setTimeout(()=>{window.gameFrame=async d=>{window.gameFrame=null;const u=d&&await upload('data:image/jpeg;base64,'+d);if(!u)return Android.close();
    waReq(k=='P'?'I~P~'+waEnc(u)+'~'+a1+'~test':'I~L~'+(+a1||0)+'~'+a2+'~'+waEnc(u));done()};Android.frame()},1500);
- setTimeout(()=>Android.close(),40000)}
+ else setTimeout(film,1500);
+ setTimeout(()=>Android.close(),60000)}
 window.shRec=(f,dec,nameOf)=>{const[,id,n,ts,k]=f,key=9e12+ +id,who=clean(n==CFG.number?'Me':String(nameOf(n)));
- if(k=='T'){const u=dec(f[5]||''),text=clean(dec(f[6]||'')),nm=clean(dec(f[7]||''))||who;if(n==CFG.number&&IG.sts.some(x=>x.n==IG.me.u&&!x.id)||IG.sts.some(x=>x.id==key))return;
+ if(k=='R'){const u=dec(f[5]||''),cap=clean(dec(f[6]||''));if(!okUrl(u)||CL.some(r=>r.id==key))return;
+  CL.push({id:key,u:clean(dec(f[7]||''))||who,vid:'',pic:u,clip:1,cap,likes:0,liked:0,saved:0,cm:[],pimg:0,vf:0});CL.sort((a,b)=>b.id-a.id);if(cur=='instagram')R.instagram()}
+ else if(k=='T'){const u=dec(f[5]||''),text=clean(dec(f[6]||'')),nm=clean(dec(f[7]||''))||who;if(n==CFG.number&&IG.sts.some(x=>x.n==IG.me.u&&!x.id)||IG.sts.some(x=>x.id==key))return;
   IG.sts.push({id:key,n:nm,text,img:okUrl(u)?u:0,bg:okUrl(u)?'':'#5b3cc4',ts:ts*1000,seen:0});if(cur=='instagram')R.instagram()}
  else if(k=='P'){const u=dec(f[5]||''),cap=clean(dec(f[6]||''));if(!okUrl(u)||n==CFG.number&&IG.posts.some(p=>String(p.img).startsWith('data:'))||IG.posts.some(p=>p.id==key))return;
   IG.posts.push({id:key,u:clean(dec(f[7]||''))||who,pimg:0,vf:0,loc:'',img:u,cap,ts:ts*1000,likes:0,liked:0,saved:0,cm:[]});IG.posts.sort((a,b)=>b.ts-a.ts);if(cur=='instagram')R.instagram()}
@@ -957,4 +968,5 @@ window.shRec=(f,dec,nameOf)=>{const[,id,n,ts,k]=f,key=9e12+ +id,who=clean(n==CFG
   MK.push({id:key,t,p:price,cat:'Other',cond:'Used',loc:'Los Santos',d:'Seller number: '+n,img:okUrl(u)?u:0,by:who,mine:0,ts:ts*1000,h:id*47%360,sold:0,cl:0});if(cur=='market')R.market()}};
 })()}
 </script>
+<style>html.ovl *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}</style>
 </body></html>
